@@ -9,14 +9,35 @@
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
+    <script>
+        // Выбираем палитру до первого отображения страницы.
+        const systemDark = matchMedia('(prefers-color-scheme: dark)');
+        function applyTheme(mode) {
+            const dark = mode === 'dark' || (mode === 'auto' && systemDark.matches);
+            document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+            document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101827' : '#edf3fa');
+        }
+        let themeMode = 'auto';
+        try {
+            const stored = localStorage.getItem('calc3d-theme');
+            if (['light', 'dark'].includes(stored)) themeMode = stored;
+        } catch {}
+        applyTheme(themeMode);
+    </script>
     <style>
-        :root {
+        :root, .pdf-stage {
+            color-scheme: light;
+            --page: #edf3fa;
+            --action: #1565c0;
+            --hover: #0d47a1;
+            --error: #b42331;
+            --mark: rgba(21, 101, 192, .06);
             --primary: #1565c0;
             --primary-dark: #0d47a1;
             --primary-soft: #eaf2fc;
             --focus-ring: rgba(21, 101, 192, .15);
             --text: #253448;
-            --muted: #69798d;
+            --muted: #55677e;
             --border: #dce5ef;
             --surface: #fff;
             --soft: #f6f9fd;
@@ -28,8 +49,28 @@
             --shadow-lg: 0 18px 50px rgba(24, 49, 83, .12);
             --shadow-sm: 0 4px 16px rgba(24, 49, 83, .06);
 
-            --space: 24px;
+
             --transition: .2s ease;
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --page: #101827;
+            --surface: #182438;
+            --soft: #202f46;
+            --text: #edf4ff;
+            --muted: #b3c4dc;
+            --border: #40536e;
+            --primary: #91c6ff;
+            --primary-dark: #bddcff;
+            --primary-soft: #263f61;
+            --action: #1966bd;
+            --hover: #1a72d1;
+            --focus-ring: rgba(145, 198, 255, .28);
+            --error: #ffacb4;
+            --mark: rgba(173, 208, 255, .07);
+            --shadow-lg: 0 16px 44px #0003;
+            --shadow-sm: none;
         }
 
         * {
@@ -49,7 +90,7 @@
             font-family: "Segoe UI", system-ui, Arial, sans-serif;
             font-size: 16px;
             line-height: 1.4;
-            background: linear-gradient(135deg, #f5f7fb, #e8eef6);
+            background: var(--page);
         }
 
         /* ---------- Панель масштаба ---------- */
@@ -97,7 +138,7 @@
             padding: 36px 40px;
             color: #fff;
             text-align: center;
-            background: linear-gradient(115deg, var(--primary-dark), var(--primary) 65%, #2581d5);
+            background: linear-gradient(115deg, #0c3878, #1462b9);
         }
 
         h1 {
@@ -149,7 +190,7 @@
 
         .fields {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
             gap: 18px 20px;
             margin-top: 16px;
         }
@@ -304,7 +345,7 @@
         }
 
         .switch input:checked + .switch-track {
-            background: var(--primary);
+            background: var(--action);
         }
 
         .switch input:checked + .switch-track::after {
@@ -350,13 +391,13 @@
         }
 
         .btn-primary {
-            background: var(--primary);
+            background: var(--action);
             color: #fff;
         }
 
         .btn-primary:not(:disabled):hover {
             border-color: var(--primary-dark);
-            background: var(--primary-dark);
+            background: var(--hover);
         }
 
         .btn-secondary {
@@ -407,7 +448,7 @@
             left: 50%;
             z-index: 0;
             transform: translate(-50%, -50%) rotate(-35deg);
-            color: rgba(21, 101, 192, .06);
+            color: var(--mark);
             font-size: 64px;
             font-weight: 900;
             letter-spacing: 6px;
@@ -547,7 +588,7 @@
             margin: 12px 0 8px;
             padding: 12px 18px;
             border-radius: var(--radius);
-            background: var(--primary);
+            background: var(--action);
             color: #fff;
             font-weight: 700;
         }
@@ -685,11 +726,63 @@
                 margin-top: 24px;
             }
         }
+        .toolbar {
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 20px;
+            margin-bottom: 16px;
+            padding: 10px 14px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+        }
+        .theme-picker, .zoom-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text);
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .theme-picker { margin-right: auto; }
+        #themeMode {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--soft);
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+        }
+        .toolbar .install-btn { font-size: 14px; padding: 9px 14px; }
+        .btn-primary, .btn-primary:not(:disabled):hover { border-color: transparent; }
+        .field { display: flex; flex-direction: column; }
+        .fields { align-items: start; }
+        .field-label { margin-bottom: 8px; }
+        .control::placeholder { color: var(--muted); opacity: 1; }
+        .input-group:has(:invalid) { border-color: var(--error); }
+        .result-empty.error { border-color: currentColor; color: var(--error); }
+        .summary-total { flex-wrap: wrap; }
+        .summary-row > *, .summary-total > * { min-width: 0; overflow-wrap: anywhere; }
+        .money, .nowrap { white-space: normal; overflow-wrap: anywhere; }
+        @media (max-width: 600px) {
+            .toolbar > * { width: 100%; justify-content: space-between; }
+            .zoom-control input { flex: 1; min-width: 0; }
+            .toolbar .install-btn { order: 1; }
+            .btn { padding-inline: 12px; }
+        }
     </style>
 </head>
 
 <body>
     <div class="toolbar">
+        <label class="theme-picker" for="themeMode">Тема
+            <select id="themeMode">
+                <option value="auto">Как в системе</option>
+                <option value="light">Светлая</option>
+                <option value="dark">Тёмная</option>
+            </select>
+        </label>
         <div class="zoom-control">
             <label for="pageZoom">Масштаб</label>
             <input type="range" id="pageZoom" min="70" max="130" step="5" value="100">
@@ -926,6 +1019,15 @@
 
         const fields = [...form.querySelectorAll('input[id], textarea[id]')];
 
+        const themePicker = $('themeMode');
+        themePicker.value = themeMode;
+        themePicker.addEventListener('change', () => {
+            themeMode = themePicker.value;
+            applyTheme(themeMode);
+            storage.set('calc3d-theme', themeMode);
+        });
+        systemDark.addEventListener('change', () => applyTheme(themeMode));
+
         const moneyFormat = new Intl.NumberFormat('ru-RU', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
@@ -942,10 +1044,12 @@
 
         const rub = value => `<span class="money">${moneyFormat.format(value)}&nbsp;₽</span>`;
 
-        const num = id => {
-            const value = Number($(id).value);
-            return Number.isFinite(value) ? Math.max(0, value) : 0;
-        };
+        const num = id => $(id).valueAsNumber;
+        for (const field of fields.filter(el => el.type === 'number')) {
+            field.required = true;
+            field.max = '999999999';
+            field.setAttribute('aria-label', `${field.labels[0].textContent}, ${field.nextElementSibling.textContent}`);
+        }
 
         const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
             '&': '&amp;',
@@ -983,7 +1087,7 @@
 
             storage.set(STORAGE_KEY, JSON.stringify({
                 fields: values,
-                calculated: Boolean($('invoiceContent'))
+                calculated: calculationActive
             }));
         }
 
@@ -1021,7 +1125,7 @@
         /* ---------- Расчёт ---------- */
 
         function computeCost() {
-            const qty = Math.max(1, Math.floor(num('quantity')));
+            const qty = num('quantity');
             const weight = num('weight');
             const hoursPrint = num('hoursPrint');
             const hoursDryer = num('hoursDryer');
@@ -1165,10 +1269,23 @@
             `;
         }
 
-        function calculate() {
-            renderInvoice(computeCost());
-            savePdfBtn.disabled = false;
-            saveForm();
+        let calculationActive = false;
+        let exporting = false;
+        function calculate(report = false) {
+            clearTimeout(recalcTimer);
+            calculationActive = true;
+            const valid = report ? form.reportValidity() : form.checkValidity();
+            const data = valid ? computeCost() : null;
+            if (!data || !Number.isSafeInteger(Math.round(data.total * 100))) {
+                const message = valid ? 'Сумма слишком велика. Проверьте значения.'
+                    : 'Проверьте выделенные поля. Тираж должен быть целым числом от 1. Если расхода нет, укажите 0.';
+                result.innerHTML = `<div class="result-empty error">${message}</div>`;
+                savePdfBtn.disabled = true;
+                return false;
+            }
+            renderInvoice(data);
+            savePdfBtn.disabled = exporting;
+            return true;
         }
 
         /* ---------- PDF ---------- */
@@ -1179,6 +1296,8 @@
         }
 
         async function savePdf() {
+            if (exporting || !calculate(true)) return;
+            saveForm();
             const invoice = $('invoiceContent');
             if (!invoice) return;
 
@@ -1188,6 +1307,7 @@
             }
 
             savePdfBtn.disabled = true;
+            exporting = true;
             savePdfBtn.textContent = 'Создаётся PDF...';
 
             // Копия рендерится в контейнере фиксированной ширины 760px,
@@ -1240,7 +1360,8 @@
                 alert('Ошибка при создании PDF.');
             } finally {
                 stage.remove();
-                savePdfBtn.disabled = false;
+                exporting = false;
+                savePdfBtn.disabled = !$('invoiceContent');
                 savePdfBtn.textContent = PDF_BUTTON_TEXT;
             }
         }
@@ -1256,19 +1377,17 @@
 
         let recalcTimer;
         form.addEventListener('input', () => {
-            saveForm();
-
-            // Если калькуляция уже показана — обновляем её, чтобы в PDF не попали устаревшие цифры.
-            if ($('invoiceContent')) {
-                clearTimeout(recalcTimer);
-                recalcTimer = setTimeout(calculate, 250);
-            }
+            clearTimeout(recalcTimer);
+            recalcTimer = setTimeout(() => {
+                if (calculationActive) calculate();
+                saveForm();
+            }, 180);
         });
-
+        window.addEventListener('pagehide', saveForm);
         form.addEventListener('submit', event => {
             event.preventDefault();
-            clearTimeout(recalcTimer);
-            calculate();
+            calculate(true);
+            saveForm();
         });
 
         savePdfBtn.addEventListener('click', savePdf);

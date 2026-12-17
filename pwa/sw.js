@@ -1,6 +1,6 @@
 // При любом изменении файлов приложения увеличьте версию —
 // тогда у пользователей подтянется обновление.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `calc3d-${CACHE_VERSION}`;
 
 const APP_FILES = [
